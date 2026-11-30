@@ -98,12 +98,21 @@ Pick one to three images that show the feature most clearly. Look at every candi
 before choosing; don't choose by filename or order.
 
 **Where they come from.** If the PR already has screenshots (the `pr-screenshots` skill puts them
-in the description), reuse those. With hidden-ref hosting, fetch them with git, which works in
-private repos where curl won't:
+in the description), reuse those. They are GitHub attachments
+(`https://github.com/user-attachments/assets/<id>`); download each with gh's token, which works
+in private repos where plain curl gets a 404:
 
 ```bash
-git fetch origin "+refs/pr-screenshots/*:refs/pr-screenshots/*"
-git show <sha>:<file> > tmp/shot.png     # for each github.com/<owner>/<repo>/raw/<sha>/<file> link
+curl -sL -H "Authorization: Bearer $(gh auth token)" -o tmp/shot.png \
+  https://github.com/user-attachments/assets/<id>
+```
+
+Older PRs link hidden-ref images instead (`github.com/<owner>/<repo>/raw/<sha>/<file>`). Fetch
+those with git:
+
+```bash
+git fetch origin "+refs/pr-screenshots/*:refs/pr-screenshots/*"   # or refs/uploads/*
+git show <sha>:<file> > tmp/shot.png
 ```
 
 Otherwise take fresh ones (Playwright at desktop width, plus phone width at 390px if the feature
