@@ -1,28 +1,7 @@
-# What's New. Newest first; within one date the order here is the order shown.
-# Each entry ships in the same PR as its feature. See the whats-new skill.
-#
-#   date:        ship date
-#   title:       a few words; also names the screenshots folder (parameterized)
-#   body:        1-3 sentences on what you can now do
-#   audience:    who may read it, no wider than the feature's own gate
-#   href:        the page the feature lives on
-#   highlight:   the data-whats-new="<key>" tag on that page
-#   example:     optional; the app swaps href for a real record that shows the feature
-#   prs:         PR numbers (shown to admins)
-#   landed_by:   GitHub logins of whoever merged the PRs; required with prs. Each needs a
-#                name under landers: below. Shown to everyone as "Landed by <name>".
-#   screenshots: optional; webp files in config/whats_new/screenshots/<title-key>/, each with alt
-
-entries:
-  - date: 2026-01-01
-    title: What's New
-    body: >-
-      This page lists what shipped, newest first. Click Show me on any entry to jump straight to
-      the feature.
-    audience: everyone
-    href: /whats-new
-    highlight: whats-new-menu
-    prs: []
+# What's New: who gets credited. The entries are one file each in config/whats_new/entries/
+# (see the whats-new skill); the page reads both. An older app may still have an `entries:` list
+# in this file. That keeps working, but add new entries as files: two PRs that both add to a
+# list here conflict, and GitHub runs no CI on a PR with a conflict.
 
 # GitHub login => the name the page credits for landing a PR.
 landers:

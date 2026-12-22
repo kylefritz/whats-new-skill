@@ -7,9 +7,9 @@ carries the best screenshots from the PR.
 
 ## The idea
 
-- **The entry ships with the feature.** Entries live in one YAML file in the repo. The agent adds
-  one in the same PR as the feature, so the page never falls behind and nobody has to remember to
-  write release notes.
+- **The entry ships with the feature.** Each entry is its own small YAML file in the repo. The
+  agent adds one in the same PR as the feature, so the page never falls behind and nobody has to
+  remember to write release notes. One file each also means two open PRs never conflict over it.
 - **"Show me" goes straight to it.** Each entry names the page (`href`) and a key (`highlight`).
   The new thing is tagged `data-whats-new="<key>"`, and the link carries `?whats_new=<key>`. A
   small hook on every page finds the tag, scrolls to it, pulses an outline for a few seconds, and
