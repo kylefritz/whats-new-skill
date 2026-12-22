@@ -1,5 +1,4 @@
 require "test_helper"
-require "minitest/mock"
 
 # The checks that keep What's New honest: a bad entry fails CI, not the page.
 class WhatsNewTest < ActiveSupport::TestCase
@@ -14,8 +13,8 @@ class WhatsNewTest < ActiveSupport::TestCase
     { date: "2026-11-01", title: "For everyone", body: "b", audience: "everyone" }
   ].map { |attrs| WhatsNew::Entry.from(attrs.merge(LINK)) }.freeze
 
-  def entry(**attrs)
-    WhatsNew::Entry.from({ date: "2026-11-01", title: "t", body: "b", audience: "everyone" }.merge(LINK).merge(attrs))
+  def entry(landers: {}, **attrs)
+    WhatsNew::Entry.from({ date: "2026-11-01", title: "t", body: "b", audience: "everyone" }.merge(LINK).merge(attrs), landers: landers)
   end
 
   def titles(role) = WhatsNew.visible_to(role: role, entries: ENTRIES).map(&:title)
@@ -59,19 +58,18 @@ class WhatsNewTest < ActiveSupport::TestCase
   end
 
   test "whoever landed the PRs is credited by name, once each, to every reader" do
-    WhatsNew.stub(:landers, { "octocat" => "Mona", "hubot" => "Hubot" }) do
-      shared = entry(prs: [ 1, 2, 3 ], landed_by: %w[octocat hubot octocat])
-      assert_equal %w[Mona Hubot], shared.as_page_json[:landed_by]
-      assert_raises(ArgumentError) { entry(prs: [ 1 ]) }
-      assert_raises(ArgumentError) { entry(prs: [ 1 ], landed_by: [ "stranger" ]) }
-    end
+    landers = { "octocat" => "Mona", "hubot" => "Hubot" }
+    shared = entry(prs: [ 1, 2, 3 ], landed_by: %w[octocat hubot octocat], landers: landers)
+    assert_equal %w[Mona Hubot], shared.as_page_json[:landed_by]
+    assert_raises(ArgumentError) { entry(prs: [ 1 ], landers: landers) }
+    assert_raises(ArgumentError) { entry(prs: [ 1 ], landed_by: [ "stranger" ], landers: landers) }
   end
 
   test "every entry in the file with PRs names who landed them" do
     WhatsNew.all.select { |e| e.prs.any? }.each { |e| assert_not_empty e.landed_by, e.title }
   end
 
-  # The file itself
+  # The files themselves
 
   test "every entry in the file loads, newest first" do
     dates = WhatsNew.all.map(&:date)
@@ -79,9 +77,18 @@ class WhatsNewTest < ActiveSupport::TestCase
     assert_equal dates.sort.reverse, dates
   end
 
-  test "within a date the file's order stands" do
-    entries = [ entry(title: "Older"), entry(date: "2026-11-02", title: "Lead"), entry(date: "2026-11-02", title: "Second") ]
-    assert_equal %w[Lead Second Older], WhatsNew.newest_first(entries).map(&:title)
+  test "within a date the lead entry comes first and the rest keep their order" do
+    entries = [ entry(title: "Older"), entry(date: "2026-11-02", title: "Second"), entry(date: "2026-11-02", title: "Third"),
+                entry(date: "2026-11-02", title: "Lead", lead: true) ]
+    assert_equal %w[Lead Second Third Older], WhatsNew.newest_first(entries).map(&:title)
+  end
+
+  # One entry, one file, named for it: two PRs adding entries can't conflict.
+  test "every entry file is named for its date and title" do
+    WhatsNew.entry_files.each do |path|
+      e = WhatsNew::Entry.from(WhatsNew.load_yaml(path))
+      assert_equal "#{e.date}-#{e.key}.yml", path.basename.to_s
+    end
   end
 
   test "every entry's link is a real route" do

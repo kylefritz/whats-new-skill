@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
-# The What's New page: one entry per user-visible feature, read from
-# config/whats_new.yml so an entry ships in the same PR as its feature.
+# The What's New page: one entry per user-visible feature, one file per entry in
+# config/whats_new/entries/, so an entry ships in the same PR as its feature and
+# two open PRs never edit the same lines. config/whats_new.yml holds `landers:`,
+# and any older entries still listed there under `entries:`.
 #
 # An entry describes a feature, so it has to be as private as the feature.
 # Every entry names its audience; a missing or unknown one raises rather than
@@ -13,7 +15,7 @@
 # highlight is a data-whats-new key on that page.
 #
 # Every entry with PRs credits whoever landed them: landed_by holds GitHub
-# logins, and `landers:` in the same file maps each to the name the page shows
+# logins, and `landers:` in config/whats_new.yml maps each to the name the page shows
 # ("Landed by Mona"), to every reader. PR links themselves stay admin-only.
 #
 # Screenshots live in config/whats_new/screenshots/<entry key>/, outside
@@ -21,6 +23,7 @@
 # check, so an image can't reach someone the entry is hidden from.
 class WhatsNew
   PATH = Rails.root.join("config/whats_new.yml")
+  ENTRIES = Rails.root.join("config/whats_new/entries")
   SCREENSHOTS = Rails.root.join("config/whats_new/screenshots")
   # Set to the repo's URL to show PR links (to admins only; see the controller).
   REPO_URL = nil
@@ -60,8 +63,8 @@ class WhatsNew
     def phone? = width.present? && height.present? && height > width
   end
 
-  Entry = Data.define(:date, :title, :body, :audience, :href, :highlight, :example, :prs, :landed_by, :key, :screenshots) do
-    def self.from(attrs)
+  Entry = Data.define(:date, :title, :body, :audience, :href, :highlight, :example, :prs, :landed_by, :key, :screenshots, :lead) do
+    def self.from(attrs, landers: WhatsNew.landers)
       attrs = attrs.to_h.transform_keys(&:to_sym)
       label = attrs[:title].inspect
       unless WhatsNew::AUDIENCES.include?(attrs[:audience])
@@ -73,7 +76,6 @@ class WhatsNew
 
       # Who merged the PRs. A login with no name under `landers:` raises rather
       # than showing a bare handle.
-      landers = WhatsNew.landers
       logins = Array(attrs[:landed_by]).map(&:to_s)
       raise ArgumentError, "#{label}: landed_by is required with prs" if Array(attrs[:prs]).any? && logins.empty?
       strangers = logins - landers.keys
@@ -85,7 +87,8 @@ class WhatsNew
       new(date: attrs.fetch(:date).to_s, title: attrs.fetch(:title), body: attrs.fetch(:body),
           audience: attrs[:audience], href: attrs[:href], highlight: attrs[:highlight],
           example: attrs[:example], prs: Array(attrs[:prs]),
-          landed_by: logins.map { |login| landers.fetch(login) }.uniq, key: key, screenshots: screenshots)
+          landed_by: logins.map { |login| landers.fetch(login) }.uniq, key: key, screenshots: screenshots,
+          lead: attrs[:lead] == true)
     end
 
     def visible_to?(role:)
@@ -114,10 +117,12 @@ class WhatsNew
     end
   end
 
-  # Loaded once; the file only changes with a deploy.
+  # Loaded once; the files only change with a deploy.
   def self.all
-    @all ||= newest_first(file.fetch("entries").map { |attrs| Entry.from(attrs) }).freeze
+    @all ||= newest_first((entry_files.map { |path| load_yaml(path) } + (file["entries"] || [])).map { |attrs| Entry.from(attrs) }).freeze
   end
+
+  def self.entry_files = ENTRIES.glob("*.yml").sort
 
   # GitHub login => the name credited for landing a PR.
   def self.landers
@@ -125,12 +130,14 @@ class WhatsNew
   end
 
   def self.file
-    @file ||= YAML.safe_load_file(PATH, permitted_classes: [ Date ]).freeze
+    @file ||= load_yaml(PATH).freeze
   end
 
-  # Within a date the file's order stands, so the biggest news can lead.
+  def self.load_yaml(path) = YAML.safe_load_file(path, permitted_classes: [ Date ]) || {}
+
+  # Within a date, `lead: true` puts the biggest news first; the rest keep their order.
   def self.newest_first(entries)
-    entries.group_by(&:date).sort.reverse.flat_map(&:last)
+    entries.group_by(&:date).sort.reverse.flat_map { |_, day| day.partition(&:lead).flatten }
   end
 
   def self.visible_to(role:, entries: all)

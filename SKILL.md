@@ -8,8 +8,8 @@ description: Use when finishing or opening a PR for anything a user of the app w
 A What's New page tells users what shipped, in plain words, newest first. Three ideas make it worth
 reading:
 
-1. **The entry ships with the feature.** Entries live in one YAML file in the repo and land in the
-   same PR as the feature, so the page is never a chore someone forgets later.
+1. **The entry ships with the feature.** Each entry is a small YAML file in the repo and lands in
+   the same PR as the feature, so the page is never a chore someone forgets later.
 2. **Every entry links straight to the feature.** "Show me" lands on the page with the new thing
    scrolled into view and pulsing, not on a home page with a "look around".
 3. **Every entry can carry screenshots**, the best one to three from the feature's PR, served only
@@ -17,7 +17,8 @@ reading:
 
 ## First: does this app have a What's New page?
 
-Look for `config/whats_new.yml` (or the project's equivalent; the project's CLAUDE.md names it).
+Look for `config/whats_new/entries/` or `config/whats_new.yml` (or the project's equivalent; the
+project's CLAUDE.md names it).
 
 - **It exists:** skip to "Does this work get an entry?".
 - **It doesn't:** set it up with "Setting it up" at the bottom, then come back.
@@ -32,22 +33,31 @@ ask: "would a user be glad someone told them?"
 
 ## Write the entry
 
+A new file, `config/whats_new/entries/<date>-<title-key>.yml` (here
+`2026-11-02-export-any-table-to-csv.yml`):
+
 ```yaml
-entries:
-  - date: 2026-11-02
-    title: Export any table to CSV
-    body: >-
-      Every table now has an Export button in its bottom bar. You get the rows you filtered,
-      in the order you sorted them.
-    audience: everyone
-    href: /reports
-    highlight: csv-export
-    prs: [ 606 ]
-    landed_by: [ octocat ]
-    screenshots:
-      - file: export-button.webp
-        alt: "The Export button in the table's bottom bar"
+date: 2026-11-02
+title: Export any table to CSV
+body: >-
+  Every table now has an Export button in its bottom bar. You get the rows you filtered,
+  in the order you sorted them.
+audience: everyone
+href: /reports
+highlight: csv-export
+prs: [ 606 ]
+landed_by: [ octocat ]
+screenshots:
+  - file: export-button.webp
+    alt: "The Export button in the table's bottom bar"
 ```
+
+**One file per entry, so open PRs don't conflict.** Some apps still keep every entry in one
+`entries:` list in `config/whats_new.yml`. Follow the app you're in, but there two PRs that each
+add an entry conflict, and GitHub runs no CI on a PR with a conflict: if checks never start, look
+at `gh pr view N --json mergeable`, merge the default branch in and keep both entries. If that
+keeps happening, offer to switch the app: the reference model reads the old list and the new
+files together, so nothing has to move.
 
 1. **Audience: copy the feature's gate.** An entry describes the feature, so it is exactly as
    private as the feature. Read the controller or route guard and match it. A feature behind an
@@ -79,14 +89,14 @@ entries:
 4. **Copy: one to three sentences on what you can now do.** Lead with the user's action, not the
    implementation. Use only facts from the PR. No marketing words, no "we're excited".
 
-5. **Date and order.** `date` is the ship date. New entries go at the top. Within one date the
-   file's order stands, so put the biggest news first.
+5. **Date and order.** `date` is the ship date, and the page puts the newest first. Give a day's
+   biggest news `lead: true`. (In a one-list app, add at the top of the list.)
 
 6. **PRs, and who landed them.** The number exists once the PR is open: open it, add `prs: [ N ]`
    and `landed_by: [ <github login> ]`, push again. `landed_by` credits whoever merges the PR; the
    session that lands it is the one running `gh`, so `gh api user -q .login` gives it (for an
    older PR, `gh pr view N --json mergedBy -q .mergedBy.login`). Each login needs a name under
-   `landers:` at the bottom of the YAML; add one for a new collaborator. The page shows "Landed by
+   `landers:` in `config/whats_new.yml`; add one for a new collaborator. The page shows "Landed by
    Mona" to every reader, while PR links go only to people who can open the repo (admins, if the
    repo is private).
 
@@ -98,12 +108,21 @@ Pick one to three images that show the feature most clearly. Look at every candi
 before choosing; don't choose by filename or order.
 
 **Where they come from.** If the PR already has screenshots (the `pr-screenshots` skill puts them
-in the description), reuse those. With hidden-ref hosting, fetch them with git, which works in
-private repos where curl won't:
+in the description), reuse those. They are GitHub attachments
+(`https://github.com/user-attachments/assets/<id>`); download each with gh's token, which works
+in private repos where plain curl gets a 404:
 
 ```bash
-git fetch origin "+refs/pr-screenshots/*:refs/pr-screenshots/*"
-git show <sha>:<file> > tmp/shot.png     # for each github.com/<owner>/<repo>/raw/<sha>/<file> link
+curl -sL -H "Authorization: Bearer $(gh auth token)" -o tmp/shot.png \
+  https://github.com/user-attachments/assets/<id>
+```
+
+Older PRs link hidden-ref images instead (`github.com/<owner>/<repo>/raw/<sha>/<file>`). Fetch
+those with git:
+
+```bash
+git fetch origin "+refs/pr-screenshots/*:refs/pr-screenshots/*"   # or refs/uploads/*
+git show <sha>:<file> > tmp/shot.png
 ```
 
 Otherwise take fresh ones (Playwright at desktop width, plus phone width at 390px if the feature
@@ -159,7 +178,8 @@ same tests.
 | `references/rails/whats_new.rb` | `app/models/whats_new.rb` | Loads and validates the YAML, filters by audience, builds links and screenshot URLs |
 | `references/rails/whats_new_controller.rb` | `app/controllers/` | The page, and the screenshot action behind the entry's check |
 | `references/rails/routes.rb` | merge into `config/routes.rb` | Two routes |
-| `references/rails/whats_new.yml` | `config/whats_new.yml` | A starter file with one entry |
+| `references/rails/2026-01-01-whats-new.yml` | `config/whats_new/entries/` | A first entry, with every field explained |
+| `references/rails/whats_new.yml` | `config/whats_new.yml` | The names credited for landing PRs |
 | `references/rails/whats_new_test.rb` | `test/models/` | The checks that keep links and screenshots from rotting |
 | `references/react/useWhatsNewHighlight.ts` | your hooks folder | Finds the tagged element, scrolls, pulses, strips the param |
 | `references/react/WhatsNewPage.tsx` | your pages folder | The list page |

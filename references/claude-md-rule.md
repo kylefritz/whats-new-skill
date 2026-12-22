@@ -5,7 +5,7 @@ command to match the app.
 
 ```markdown
 - **What's New** (skill `whats-new` has the how-to): every feature a user would notice gets an
-  entry on `/whats-new`, added to `config/whats_new.yml` in the same PR as the feature. That means
+  entry on `/whats-new`, its own file in `config/whats_new/entries/`, in the same PR as the feature. That means
   a new page or menu item, a new section or panel, a new email or setting, or a fix that visibly
   changes what people see. Refactors, tooling and invisible fixes don't get one.
   - **Direct link:** every entry has `href` (the page) and `highlight` (a `data-whats-new="<key>"`
